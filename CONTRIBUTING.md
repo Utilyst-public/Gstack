@@ -413,6 +413,22 @@ bun install && bun run build && ./setup
 
 This affects all projects. To revert: `git checkout main && git pull && bun run build && ./setup`.
 
+### Deploying changes to the active skill
+
+The active skill lives at `~/.claude/skills/gstack/`. After making changes:
+
+1. Push your branch.
+2. Fetch and reset in the skill directory:
+   `cd ~/.claude/skills/gstack && git fetch origin && git reset --hard origin/main`
+3. Rebuild: `cd ~/.claude/skills/gstack && bun run build`
+
+Or copy the binaries directly:
+
+```bash
+cp browse/dist/browse ~/.claude/skills/gstack/browse/dist/browse
+cp design/dist/design ~/.claude/skills/gstack/design/dist/design
+```
+
 ## Community PR triage (wave process)
 
 When community PRs accumulate, batch them into themed waves:
@@ -429,6 +445,32 @@ When community PRs accumulate, batch them into themed waves:
    in merge commits. Include a summary table of what merged and what closed.
 
 See [PR #205](../../pull/205) (v0.8.3) for the first wave as an example.
+
+## Checking out fork PRs (secret access)
+
+When you `gh pr checkout` a PR from `garrytan-agents/gstack` (or any fork that is NOT a
+collaborator on `garrytan/gstack`), the eval/E2E CI jobs fail with empty-env auth errors:
+fork PRs don't receive base-repo secrets (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, etc.)
+regardless of what's set on the base repo.
+
+**Workflow:** push the branch to `garrytan/gstack` (the base repo) and re-target the PR
+from there. After `gh pr checkout <N>`:
+
+1. Note the original PR number and head branch name.
+2. Push the same branch to the base repo: `git push origin HEAD:<branch-name>`
+   (origin = `garrytan/gstack`, since the worktree is set up with that remote).
+3. Close the fork PR: `gh pr close <N> --comment "moving to base-repo branch for secret access"`.
+4. Open a new PR from the base-repo branch: `gh pr create --base main --head <branch-name>`.
+5. The new PR's workflows get secrets automatically.
+
+Why not fix it on the fork side? `garrytan-agents` isn't a collaborator on `garrytan/gstack`.
+Adding it as a collaborator, or flipping the repo-wide "send secrets to fork PRs" toggle,
+would let secrets reach fork PRs from anyone — a broader blast radius than moving this one
+branch. Moving the branch keeps secret-distribution scope tight.
+
+If the user asks to skip the move (e.g., "just leave it as a fork PR"), respect that — eval
+CI will fail with empty-env auth, but check-freshness, workflow-lint, and windows-tests
+still pass on the fork PR.
 
 ## Upgrade migrations
 
