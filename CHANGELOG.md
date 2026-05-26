@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.44.1.0] - 2026-05-24
+
+## **Bash syntax validation now catches broken shell code in SKILL.md files before it ships to users.**
+
+Every generated SKILL.md is machine-readable prompt text — but the bash code blocks inside are real commands agents run. Until now, a typo like `2/dev/null` instead of `2>/dev/null`, or a missing closing code fence that swallows prose as bash, would pass all tests and break silently in the field. This release adds `test/skill-bash-syntax.test.ts`, a gate-tier free test that extracts all 1327+ bash blocks across all 53 skill files and runs `bash -n` (parse-only, no execution) on each.
+
+The numbers that matter:
+
+| Metric | Before | After |
+|--------|--------|-------|
+| Bash blocks validated per `bun test` | 0 | 1327+ |
+| SKILL.md files covered | 0 | 53 |
+| Runtime cost | — | ~4s, free |
+| First bug caught | — | unclosed fence in `codex/SKILL.md` |
+
+The test also found and fixed a real bug on the way: `codex/SKILL.md` had a bash block (line ~1419) missing its closing ` ``` ` fence, which caused prose text with backtick-quoted identifiers to be parsed as shell code. The bug was invisible to all prior tests.
+
+What this means for contributors: push a SKILL.md change with broken bash syntax and CI now blocks the merge. The test runs in under 5 seconds with no API calls. Angle-bracket template placeholders like `<branch-name>` are preprocessed to `PLACEHOLDER` before validation so intentional template markers don't cause false positives.
+
+### Itemized changes
+
+#### Added
+- `test/skill-bash-syntax.test.ts`: gate-tier free test; runs `bash -n` on all `\`\`\`bash` blocks in all 53 generated SKILL.md files; catches syntax errors, broken redirects, unclosed strings, and missing code fences before they reach users
+
+#### Fixed
+- `codex/SKILL.md` + `codex/SKILL.md.tmpl`: missing ` ``` ` closing fence for the resumed-session bash block; prose text with backtick-quoted identifiers was inside the bash block, causing `bash -n` to report "unexpected EOF while looking for matching \`"
+
 ## [1.44.0.0] - 2026-05-23
 
 ## **`/plan-pm-review` ships: RICE prioritization, JTBD segmentation, and acceptance criteria land as the missing PM voice in the review pipeline.**
